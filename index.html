@@ -1,0 +1,215 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<title>PRASANTA</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#202124;color:#eee;
+ font-family:Arial,sans-serif;padding:22px;
+}
+header{text-align:center;padding:24px 0}
+.logo{font-size:13px;letter-spacing:6px;color:#aaa}
+h1{font-size:29px;margin:12px 0}
+p{color:#aaa}
+.card{
+ background:#303236;border-radius:18px;
+ padding:20px;margin:15px 0;
+}
+h2{font-size:17px;font-weight:500}
+.big{font-size:36px;margin:12px 0}
+button{
+ background:#dedede;color:#222;border:0;
+ border-radius:12px;padding:13px 18px;
+ font-size:14px;margin:5px;cursor:pointer;
+}
+input{
+ background:#414348;color:white;border:0;
+ padding:13px;border-radius:10px;
+ width:100%;margin:7px 0;
+}
+nav{display:flex;justify-content:space-around;
+ position:sticky;bottom:0;background:#202124;
+ padding:12px 0;gap:5px}
+nav button{flex:1;padding:12px 4px;font-size:12px}
+.page{display:none}
+.page.active{display:block}
+.bar{height:9px;background:#505258;border-radius:10px}
+.fill{height:9px;background:#ddd;border-radius:10px;width:0%}
+.task{padding:12px;border-bottom:1px solid #505258}
+.small{font-size:13px;color:#aaa}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">YOUR PERSONAL SPACE</div>
+ <h1>PRASANTA.</h1>
+ <p id="date"></p>
+</header>
+
+<div id="home" class="page active">
+ <div class="card">
+  <p>Today's screen time</p>
+  <div class="big" id="usage">0 min</div>
+  <div class="bar"><div class="fill" id="usagebar"></div></div>
+  <p class="small">Your daily screen-time goal: 4 hours</p>
+  <button onclick="addUsage()">+ Add 15 min usage</button>
+ </div>
+ <div class="card">
+  <h2>Focus session</h2>
+  <div class="big" id="timer">25:00</div>
+  <button onclick="startTimer()">Start</button>
+  <button onclick="pauseTimer()">Pause</button>
+  <button onclick="resetTimer()">Reset</button>
+ </div>
+ <div class="card">
+  <h2>Today's reminder</h2>
+  <p>Stay focused. Make every hour count.</p>
+ </div>
+</div>
+
+<div id="schedule" class="page">
+ <div class="card">
+  <h2>Study schedule</h2>
+  <input id="taskInput" placeholder="Enter your study task">
+  <button onclick="addTask()">Add task</button>
+  <div id="tasks"></div>
+ </div>
+</div>
+
+<div id="limits" class="page">
+ <div class="card">
+  <h2>Daily app limits</h2>
+  <p class="small">Set personal usage goals</p>
+  <input id="appName" placeholder="App name">
+  <input id="appLimit" type="number" placeholder="Limit in minutes">
+  <button onclick="addLimit()">Add limit</button>
+  <div id="limitsList"></div>
+ </div>
+</div>
+
+<div id="reports" class="page">
+ <div class="card">
+  <h2>Weekly report</h2>
+  <div class="big" id="weekly">0 min</div>
+  <p>Total usage recorded this week</p>
+  <p class="small">Usage entries are manually recorded in this version.</p>
+ </div>
+</div>
+
+<nav>
+ <button onclick="show('home')">Home</button>
+ <button onclick="show('schedule')">Study</button>
+ <button onclick="show('limits')">Limits</button>
+ <button onclick="show('reports')">Reports</button>
+</nav>
+
+<script>
+const get=(k,d)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(d));
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+document.getElementById('date').textContent=
+new Date().toDateString();
+
+function show(id){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+}
+
+let usage=get('usage',0);
+let history=get('history',[]);
+function updateUsage(){
+ document.getElementById('usage').textContent=usage+' min';
+ document.getElementById('usagebar').style.width=Math.min(usage/240*100,100)+'%';
+ let week=history.filter(x=>Date.now()-x.date<7*86400000)
+ .reduce((a,b)=>a+b.amount,0);
+ document.getElementById('weekly').textContent=week+' min';
+}
+function addUsage(){
+ usage+=15;
+ save('usage',usage);
+ history.push({amount:15,date:Date.now()});
+ save('history',history);
+ updateUsage();
+}
+
+let seconds=1500, interval=null;
+function displayTimer(){
+ document.getElementById('timer').textContent=
+ Math.floor(seconds/60).toString().padStart(2,'0')+':'+
+ (seconds%60).toString().padStart(2,'0');
+}
+function startTimer(){
+ if(interval)return;
+ interval=setInterval(()=>{
+ seconds--;
+ displayTimer();
+ if(seconds<=0){
+ clearInterval(interval);interval=null;
+ alert('Focus session completed!');
+ seconds=1500;displayTimer();
+ }
+ },1000);
+}
+function pauseTimer(){
+ clearInterval(interval);interval=null;
+}
+function resetTimer(){
+ pauseTimer();seconds=1500;displayTimer();
+}
+
+let tasks=get('tasks',[]);
+function renderTasks(){
+ document.getElementById('tasks').innerHTML='';
+ tasks.forEach((t,i)=>{
+ let div=document.createElement('div');
+ div.className='task';
+ let label=document.createElement('span');
+ label.textContent=t;
+ let done=document.createElement('button');
+ done.textContent='Done';
+ done.onclick=()=>{
+ tasks.splice(i,1);save('tasks',tasks);renderTasks();
+ };
+ div.append(label,done);
+ document.getElementById('tasks').append(div);
+ });
+}
+function addTask(){
+ let v=document.getElementById('taskInput').value.trim();
+ if(!v)return;
+ tasks.push(v);save('tasks',tasks);
+ document.getElementById('taskInput').value='';
+ renderTasks();
+}
+
+let limits=get('limits',[]);
+function renderLimits(){
+ document.getElementById('limitsList').innerHTML='';
+ limits.forEach(l=>{
+ let p=document.createElement('p');
+ p.textContent=l.name+' — '+l.minutes+' min/day';
+ document.getElementById('limitsList').append(p);
+ });
+}
+function addLimit(){
+ let name=document.getElementById('appName').value.trim();
+ let minutes=Number(document.getElementById('appLimit').value);
+ if(!name||!minutes||minutes<1)return;
+ limits.push({name,minutes});
+ save('limits',limits);renderLimits();
+ document.getElementById('appName').value='';
+ document.getElementById('appLimit').value='';
+}
+
+updateUsage();
+displayTimer();
+renderTasks();
+renderLimits();
+</script>
+</body>
+</html>
